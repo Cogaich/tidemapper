@@ -236,14 +236,14 @@
     };
   }
 
-  // Par is the fresh-start optimal step count. Par time assumes the
-  // brisk cadence of held-key movement, so a decisive player can beat
-  // the clock half of par while respecting the step half.
+  // Par is the fresh-start optimal step count. Par time assumes a
+  // decisive human cadence of about 0.30 seconds per step, matching
+  // real runs, so the clock half of par is brisk but believable.
   function computeParForDepth(maze, toolCounts) {
     var solution = solveDepthWithTideAndTools(maze, toolCounts);
     if (!solution) return null;
     solution.parSteps = solution.steps;
-    solution.parSeconds = Math.round(solution.steps * 0.16 * 10) / 10;
+    solution.parSeconds = Math.round(solution.steps * 0.30 * 10) / 10;
     return solution;
   }
 
