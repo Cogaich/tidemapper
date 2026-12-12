@@ -260,38 +260,63 @@
     ctx.fillText('BEACON', cx, sy + size - 4);
   }
 
+  // The mapmaker is drawn oversized against the tile, ringed at the feet
+  // and outlined in near-black, so the one figure the player controls
+  // survives shrinking to a thumbnail on pale sand or dark stone alike.
   function drawPlayerMapmaker(ctx, sx, sy, size, facing, time, wading) {
     var cx = sx + size / 2;
     var cy = sy + size / 2 + Math.sin(time * 0.008) * 1.6;
-    ctx.fillStyle = 'rgba(10,20,30,0.35)';
+    var u = size * 1.38;
+    ctx.fillStyle = 'rgba(10,20,30,0.4)';
     ctx.beginPath();
-    ctx.ellipse(cx, sy + size * 0.86, size * 0.26, size * 0.09, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, sy + size * 0.92, size * 0.36, size * 0.12, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#7a3b2e';
-    roundedRect(ctx, cx - size * 0.17, cy - size * 0.02, size * 0.34, size * 0.4, 7);
+    ctx.strokeStyle = 'rgba(255,246,224,0.95)';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.ellipse(cx, sy + size * 0.9, size * 0.4, size * 0.14, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(24,16,10,0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(cx, sy + size * 0.9, size * 0.46, size * 0.17, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#8e2f22';
+    ctx.strokeStyle = '#2a140d';
+    ctx.lineWidth = 3;
+    roundedRect(ctx, cx - u * 0.19, cy - u * 0.04, u * 0.38, u * 0.46, 9);
     ctx.fill();
-    ctx.fillStyle = '#e8dcc0';
-    ctx.fillRect(cx - size * 0.17, cy + size * 0.16, size * 0.34, 5);
+    ctx.stroke();
+    ctx.fillStyle = '#f2e6c8';
+    ctx.fillRect(cx - u * 0.19, cy + u * 0.17, u * 0.38, 6);
     ctx.fillStyle = '#f0c8a0';
+    ctx.strokeStyle = '#2a140d';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(cx, cy - size * 0.16, size * 0.16, 0, Math.PI * 2);
+    ctx.arc(cx, cy - u * 0.18, u * 0.175, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#274b63';
+    ctx.stroke();
+    ctx.fillStyle = '#1d3d55';
+    ctx.strokeStyle = '#0d1c28';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.ellipse(cx, cy - size * 0.27, size * 0.27, size * 0.1, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy - u * 0.3, u * 0.31, u * 0.11, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(cx - size * 0.15, cy - size * 0.42, size * 0.3, size * 0.17);
-    var lx = cx + facing.x * size * 0.3 + size * 0.2;
-    var ly = cy + size * 0.12 + facing.y * size * 0.14;
+    ctx.stroke();
+    roundedRect(ctx, cx - u * 0.17, cy - u * 0.48, u * 0.34, u * 0.2, 5);
+    ctx.fill();
+    ctx.stroke();
+    var lx = cx + facing.x * size * 0.34 + size * 0.26;
+    var ly = cy + size * 0.14 + facing.y * size * 0.16;
     var lampGlow = ctx.createRadialGradient(lx, ly, 1, lx, ly, size * 0.85);
     lampGlow.addColorStop(0, 'rgba(255,244,200,0.5)');
     lampGlow.addColorStop(1, 'rgba(255,244,200,0)');
     ctx.fillStyle = lampGlow;
     ctx.fillRect(lx - size, ly - size, size * 2, size * 2);
     ctx.fillStyle = '#fff2c4';
-    ctx.strokeStyle = '#6b5320';
-    ctx.lineWidth = 2;
-    roundedRect(ctx, lx - 5, ly - 7, 10, 14, 3);
+    ctx.strokeStyle = '#4a360f';
+    ctx.lineWidth = 2.6;
+    roundedRect(ctx, lx - 7, ly - 10, 14, 20, 4);
     ctx.fill();
     ctx.stroke();
     if (wading) {

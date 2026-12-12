@@ -440,11 +440,12 @@
       ctx.fillRect(L.viewX + (flood.x0 - cam.x) * L.tile, L.viewY + (flood.y0 - cam.y) * L.tile,
         (flood.x1 - flood.x0) * L.tile, (flood.y1 - flood.y0) * L.tile);
       ctx.restore();
-      // The price card.
-      var cardW = 560;
-      var cardH = 148;
-      var cardX = L.viewX + 24;
-      var cardY = L.viewY + L.viewH - cardH - 24;
+      // The price card, kept compact so the maze and the mapmaker stay
+      // in frame behind the decision instead of under it.
+      var cardW = 472;
+      var cardH = 116;
+      var cardX = L.viewX + 18;
+      var cardY = L.viewY + L.viewH - cardH - 18;
       ctx.fillStyle = 'rgba(10,38,54,0.94)';
       T.roundedRect(ctx, cardX, cardY, cardW, cardH, 14);
       ctx.fill();
@@ -453,23 +454,23 @@
       ctx.stroke();
       ctx.textAlign = 'left';
       ctx.fillStyle = '#dff6f2';
-      ctx.font = 'bold 21px Georgia, serif';
+      ctx.font = 'bold 18px Georgia, serif';
       ctx.fillText('SLUICE PREVIEW — ' + preview.drainName + ' drains, ' +
-        preview.floodName + ' floods', cardX + 20, cardY + 34);
-      ctx.font = '16px Georgia, serif';
+        preview.floodName + ' floods', cardX + 16, cardY + 27);
+      ctx.font = '14.5px Georgia, serif';
       ctx.fillStyle = '#bfe8c8';
       ctx.fillText(preview.drainName + ' held back ' + preview.drainSteps + ' steps · ' +
         preview.tilesDrying + ' tiles dry · quadrant charted',
-        cardX + 20, cardY + 64);
+        cardX + 16, cardY + 51);
       ctx.fillStyle = '#a8d4ee';
       ctx.fillText(preview.floodName + ' advanced ' + preview.floodSteps + ' steps · ' +
         preview.tilesWorsening + ' tiles worsen' +
         (preview.floodsBeaconQuadrant ? ' · beacon quadrant!' : ''),
-        cardX + 20, cardY + 90);
+        cardX + 16, cardY + 73);
       ctx.fillStyle = '#fff6e0';
-      ctx.font = 'bold 15px Georgia, serif';
+      ctx.font = 'bold 13.5px Georgia, serif';
       ctx.fillText('Press 2 or Enter to open the gate · move or P to walk away',
-        cardX + 20, cardY + 122);
+        cardX + 16, cardY + 99);
     }
 
     function showTutorialPrompt() {
@@ -584,11 +585,11 @@
       ctx.fillText(T.rankTitleForRun(run), panel.x + panel.w / 2, panel.y + 86);
       T.drawParchmentInkMap(ctx, run,
         { x: panel.x + 36, y: panel.y + 104, w: 500, h: 330 }, true);
-      ctx.font = '13.5px Georgia, serif';
+      ctx.font = 'bold 13.5px Georgia, serif';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#4a3410';
+      ctx.fillStyle = '#42240c';
       ctx.fillText('— your ink route', panel.x + 40, panel.y + 458);
-      ctx.fillStyle = '#7a6a4a';
+      ctx.fillStyle = '#0e7d8c';
       ctx.fillText('- - solver optimal route', panel.x + 190, panel.y + 458);
       drawResultStats(panel.x + 580, panel.y + 126, true, now);
       addButton(panel.x + 60, panel.y + 492, 360,

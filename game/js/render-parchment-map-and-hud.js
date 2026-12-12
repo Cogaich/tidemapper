@@ -111,8 +111,8 @@
       ctx.fill();
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(84,48,18,0.9)';
-    ctx.lineWidth = Math.max(2, cell * 0.24);
+    ctx.strokeStyle = 'rgba(66,36,12,0.95)';
+    ctx.lineWidth = Math.max(2.2, cell * 0.26);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -147,21 +147,36 @@
     ctx.restore();
   }
 
-  // The solver's optimal route, white and dashed, revealed only once
-  // the depth is done and the comparison can teach instead of spoil.
+  // The solver's optimal route, teal and dashed, revealed only once the
+  // depth is done and the comparison can teach instead of spoil. It runs
+  // offset from the tile centres so that even a par-perfect ink route —
+  // the same path tile for tile — still reads as two lines, not one.
+  // Teal, never amber: amber stays the beacon's alone.
   function drawOptimalRouteLine(ctx, run, mx, my, cell) {
     var route = run.maze.solution.route;
+    var off = Math.max(2.5, cell * 0.2);
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = Math.max(2, cell * 0.2);
-    ctx.setLineDash([6, 5]);
+    ctx.strokeStyle = 'rgba(255,250,232,0.85)';
+    ctx.lineWidth = Math.max(3.4, cell * 0.34);
+    ctx.setLineDash([7, 5]);
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     for (var i = 0; i < route.length; i++) {
-      var px = mx(T.tileX(run.maze, route[i])) + cell / 2;
-      var py = my(T.tileY(run.maze, route[i])) + cell / 2;
+      var px = mx(T.tileX(run.maze, route[i])) + cell / 2 + off;
+      var py = my(T.tileY(run.maze, route[i])) + cell / 2 + off;
       if (i === 0) ctx.moveTo(px, py);
       else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#0e7d8c';
+    ctx.lineWidth = Math.max(2.4, cell * 0.24);
+    ctx.beginPath();
+    for (var j = 0; j < route.length; j++) {
+      var qx = mx(T.tileX(run.maze, route[j])) + cell / 2 + off;
+      var qy = my(T.tileY(run.maze, route[j])) + cell / 2 + off;
+      if (j === 0) ctx.moveTo(qx, qy);
+      else ctx.lineTo(qx, qy);
     }
     ctx.stroke();
     ctx.restore();
