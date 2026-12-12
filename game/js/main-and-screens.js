@@ -169,7 +169,10 @@
       onDirectionPress: function (code, dir) {
         audio.ensureContext();
         buffer.pressDirection(code, dir);
-        tryStep(dir);
+        // A step that lands now must not also sit in the buffer, or the
+        // tween's end would replay it as a phantom second step. The
+        // queue is only for presses that arrive mid-tween.
+        if (tryStep(dir)) buffer.takeBufferedStep();
       },
       onDirectionRelease: function (code) { buffer.releaseDirection(code); },
       onToolSelect: function (tool) {
@@ -433,44 +436,45 @@
       ctx.save();
       T.roundedRect(ctx, L.viewX, L.viewY, L.viewW, L.viewH, 16);
       ctx.clip();
+      var tile = T.tileSizeForRun(run);
       ctx.fillStyle = 'rgba(140,220,130,0.16)';
-      ctx.fillRect(L.viewX + (drain.x0 - cam.x) * L.tile, L.viewY + (drain.y0 - cam.y) * L.tile,
-        (drain.x1 - drain.x0) * L.tile, (drain.y1 - drain.y0) * L.tile);
+      ctx.fillRect(L.viewX + (drain.x0 - cam.x) * tile, L.viewY + (drain.y0 - cam.y) * tile,
+        (drain.x1 - drain.x0) * tile, (drain.y1 - drain.y0) * tile);
       ctx.fillStyle = 'rgba(40,130,190,0.26)';
-      ctx.fillRect(L.viewX + (flood.x0 - cam.x) * L.tile, L.viewY + (flood.y0 - cam.y) * L.tile,
-        (flood.x1 - flood.x0) * L.tile, (flood.y1 - flood.y0) * L.tile);
+      ctx.fillRect(L.viewX + (flood.x0 - cam.x) * tile, L.viewY + (flood.y0 - cam.y) * tile,
+        (flood.x1 - flood.x0) * tile, (flood.y1 - flood.y0) * tile);
       ctx.restore();
-      // The price card, kept compact so the maze and the mapmaker stay
-      // in frame behind the decision instead of under it.
-      var cardW = 472;
-      var cardH = 116;
-      var cardX = L.viewX + 18;
-      var cardY = L.viewY + L.viewH - cardH - 18;
-      ctx.fillStyle = 'rgba(10,38,54,0.94)';
-      T.roundedRect(ctx, cardX, cardY, cardW, cardH, 14);
+      // The price card, small and plain: two priced lines and the
+      // decision, nothing else. The maze stays the picture.
+      var cardW = 404;
+      var cardH = 92;
+      var cardX = L.viewX + 16;
+      var cardY = L.viewY + L.viewH - cardH - 16;
+      ctx.fillStyle = 'rgba(10,38,54,0.93)';
+      T.roundedRect(ctx, cardX, cardY, cardW, cardH, 12);
       ctx.fill();
       ctx.strokeStyle = 'rgba(159,227,234,0.9)';
       ctx.lineWidth = 2.5;
       ctx.stroke();
       ctx.textAlign = 'left';
       ctx.fillStyle = '#dff6f2';
-      ctx.font = 'bold 18px Georgia, serif';
-      ctx.fillText('SLUICE PREVIEW — ' + preview.drainName + ' drains, ' +
-        preview.floodName + ' floods', cardX + 16, cardY + 27);
-      ctx.font = '14.5px Georgia, serif';
+      ctx.font = 'bold 16px Georgia, serif';
+      ctx.fillText('SLUICE — ' + preview.drainName + ' drains · ' +
+        preview.floodName + ' floods', cardX + 14, cardY + 24);
+      ctx.font = '13.5px Georgia, serif';
       ctx.fillStyle = '#bfe8c8';
       ctx.fillText(preview.drainName + ' held back ' + preview.drainSteps + ' steps · ' +
-        preview.tilesDrying + ' tiles dry · quadrant charted',
-        cardX + 16, cardY + 51);
+        preview.tilesDrying + ' dry · charted',
+        cardX + 14, cardY + 46);
       ctx.fillStyle = '#a8d4ee';
       ctx.fillText(preview.floodName + ' advanced ' + preview.floodSteps + ' steps · ' +
-        preview.tilesWorsening + ' tiles worsen' +
+        preview.tilesWorsening + ' worsen' +
         (preview.floodsBeaconQuadrant ? ' · beacon quadrant!' : ''),
-        cardX + 16, cardY + 73);
+        cardX + 14, cardY + 66);
       ctx.fillStyle = '#fff6e0';
-      ctx.font = 'bold 13.5px Georgia, serif';
-      ctx.fillText('Press 2 or Enter to open the gate · move or P to walk away',
-        cardX + 16, cardY + 99);
+      ctx.font = 'bold 12.5px Georgia, serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('[2] open · move to walk away', cardX + cardW - 14, cardY + 84);
     }
 
     function showTutorialPrompt() {
@@ -554,91 +558,181 @@
     }
 
     function showDrownedRetry() {
-      var panel = overlayPanel(760, 520);
+      var panel = overlayPanel(940, 600);
       ctx.fillStyle = '#17323a';
       ctx.font = 'bold 36px Georgia, serif';
       ctx.textAlign = 'center';
-      ctx.fillText('THE CHART DROWNS', panel.x + panel.w / 2, panel.y + 56);
+      ctx.fillText('THE CHART DROWNS', panel.x + panel.w / 2, panel.y + 54);
       ctx.font = 'italic 17px Georgia, serif';
       ctx.fillStyle = '#5d421c';
-      ctx.fillText(run.drownCause, panel.x + panel.w / 2, panel.y + 86);
+      ctx.fillText(run.drownCause, panel.x + panel.w / 2, panel.y + 84);
       T.drawParchmentInkMap(ctx, run,
-        { x: panel.x + 40, y: panel.y + 104, w: 430, h: 300 }, true);
-      drawResultStats(panel.x + 500, panel.y + 130, false, 0);
-      addButton(panel.x + 60, panel.y + 432, 300, 'RETRY SAME SEED  [Enter]', function () {
+        { x: panel.x + 36, y: panel.y + 102, w: 520, h: 344 }, true);
+      drawResultStats(panel.x + 592, panel.y + 118, false, 0);
+      addButton(panel.x + 60, panel.y + 516, 380, 'RETRY SAME SEED  [Enter]', function () {
         restart(depthIndex, seedText, run.carriedScore);
       }, true);
-      addButton(panel.x + 390, panel.y + 432, 300, 'NEW RUN  [N]', function () {
+      addButton(panel.x + 470, panel.y + 516, 190, 'RETRY  [R]', function () {
+        restart(depthIndex, seedText, run.carriedScore);
+      }, false);
+      addButton(panel.x + 690, panel.y + 516, 190, 'NEW RUN  [N]', function () {
         restart(0, T.inventSeedText(), 0);
       }, false);
     }
 
     function showFinishResults(now) {
-      var panel = overlayPanel(900, 580);
+      var panel = overlayPanel(940, 600);
       var finalDepth = depthIndex === 4;
       ctx.fillStyle = '#5a3a06';
       ctx.font = 'bold 38px Georgia, serif';
       ctx.textAlign = 'center';
-      ctx.fillText(finalDepth ? 'THE BEACON IS LIT' : 'BEACON REACHED', panel.x + panel.w / 2, panel.y + 56);
+      ctx.fillText(finalDepth ? 'THE BEACON IS LIT' : 'BEACON REACHED', panel.x + panel.w / 2, panel.y + 54);
       ctx.font = 'bold 19px Georgia, serif';
       ctx.fillStyle = '#8a2f1d';
-      ctx.fillText(T.rankTitleForRun(run), panel.x + panel.w / 2, panel.y + 86);
-      T.drawParchmentInkMap(ctx, run,
-        { x: panel.x + 36, y: panel.y + 104, w: 500, h: 330 }, true);
-      ctx.font = 'bold 13.5px Georgia, serif';
+      ctx.fillText(T.rankTitleForRun(run), panel.x + panel.w / 2, panel.y + 84);
+      var mapRect = { x: panel.x + 36, y: panel.y + 102, w: 520, h: 344 };
+      T.drawParchmentInkMap(ctx, run, mapRect, true);
+      drawBeaconSweep(mapRect, now);
+      ctx.font = 'bold 14px Georgia, serif';
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#42240c';
-      ctx.fillText('— your ink route', panel.x + 40, panel.y + 458);
+      ctx.fillStyle = '#8e2f22';
+      ctx.fillText('— your route', panel.x + 40, panel.y + 472);
       ctx.fillStyle = '#0e7d8c';
-      ctx.fillText('- - solver optimal route', panel.x + 190, panel.y + 458);
-      drawResultStats(panel.x + 580, panel.y + 126, true, now);
-      addButton(panel.x + 60, panel.y + 492, 360,
+      ctx.fillText('- - optimal route', panel.x + 170, panel.y + 472);
+      ctx.fillStyle = '#c0392b';
+      ctx.beginPath();
+      ctx.arc(panel.x + 322, panel.y + 467, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#42240c';
+      ctx.fillText('wrong turn', panel.x + 336, panel.y + 472);
+      drawResultStats(panel.x + 592, panel.y + 118, true, now);
+      addButton(panel.x + 60, panel.y + 516, 380,
         finalDepth ? 'NEW RUN  [Enter]' : 'NEXT DEPTH  [Enter]', confirmAction, true);
-      addButton(panel.x + 450, panel.y + 492, 180, 'RETRY  [R]', function () {
+      addButton(panel.x + 470, panel.y + 516, 190, 'RETRY  [R]', function () {
         restart(depthIndex, seedText, run.carriedScore);
       }, false);
-      addButton(panel.x + 660, panel.y + 492, 180, 'NEW RUN  [N]', function () {
+      addButton(panel.x + 690, panel.y + 516, 190, 'NEW RUN  [N]', function () {
         restart(0, T.inventSeedText(), 0);
       }, false);
     }
 
+    // The lit beacon sweeps its beam across the finished chart, over
+    // both routes, while the score counts up beside it.
+    function drawBeaconSweep(mapRect, now) {
+      var maze = run.maze;
+      var cell = Math.min(mapRect.w / maze.w, mapRect.h / maze.h);
+      var ox = mapRect.x + (mapRect.w - cell * maze.w) / 2;
+      var oy = mapRect.y + (mapRect.h - cell * maze.h) / 2;
+      var cx = ox + (T.tileX(maze, maze.exit) + 0.5) * cell;
+      var cy = oy + (T.tileY(maze, maze.exit) + 0.5) * cell;
+      var elapsed = finishAt ? (now - finishAt) / 1000 : 0;
+      var angle = -Math.PI / 2 + elapsed * 1.5;
+      ctx.save();
+      T.roundedRect(ctx, mapRect.x, mapRect.y, mapRect.w, mapRect.h, 10);
+      ctx.clip();
+      var glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, cell * 3.2);
+      glow.addColorStop(0, 'rgba(255,196,64,0.75)');
+      glow.addColorStop(1, 'rgba(255,166,32,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - cell * 3.4, cy - cell * 3.4, cell * 6.8, cell * 6.8);
+      ctx.translate(cx, cy);
+      ctx.rotate(angle);
+      var beam = ctx.createLinearGradient(0, 0, mapRect.w * 0.85, 0);
+      beam.addColorStop(0, 'rgba(255,200,80,0.42)');
+      beam.addColorStop(1, 'rgba(255,200,80,0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(mapRect.w * 0.85, -cell * 2.4);
+      ctx.lineTo(mapRect.w * 0.85, cell * 2.4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // One stat per line, label left, value right, par quiet beneath the
+    // value — then the score broken into the exact lines that built it,
+    // mirroring scoreForRun term for term. Nothing crowds anything.
     function drawResultStats(x, y, finished, now) {
       var par = run.maze.solution;
+      var w = 312;
+      var toolsUsed = run.toolsUsed.pick + run.toolsUsed.sluice + run.toolsUsed.plank;
       var rows = [
         ['Time', T.formatTime(run.elapsedSeconds), 'par ' + T.formatTime(par.parSeconds)],
         ['Steps', String(run.steps), 'par ' + par.parSteps],
         ['Wrong turns', String(run.wrongTurns), 'par 0'],
-        ['Tools used', String(run.toolsUsed.pick + run.toolsUsed.sluice + run.toolsUsed.plank),
+        ['Tools used', String(toolsUsed),
           'par ' + (par.toolsUsed.pick + par.toolsUsed.sluice + par.toolsUsed.plank)],
         ['Map inked', Math.round(100 * run.explored.size / (run.maze.w * run.maze.h)) + '%', '']
       ];
-      ctx.textAlign = 'left';
       for (var i = 0; i < rows.length; i++) {
+        var ry = y + i * 40;
+        ctx.textAlign = 'left';
         ctx.fillStyle = '#6d4f22';
         ctx.font = 'bold 14px Georgia, serif';
-        ctx.fillText(rows[i][0].toUpperCase(), x, y + i * 44);
+        ctx.fillText(rows[i][0].toUpperCase(), x, ry + 20);
+        ctx.textAlign = 'right';
         ctx.fillStyle = '#33240f';
-        ctx.font = 'bold 27px Georgia, serif';
-        ctx.fillText(rows[i][1], x, y + i * 44 + 28);
+        ctx.font = 'bold 26px Georgia, serif';
+        ctx.fillText(rows[i][1], x + w - 64, ry + 24);
         ctx.fillStyle = '#7a6a4a';
-        ctx.font = '13px Georgia, serif';
-        ctx.fillText(rows[i][2], x + 96, y + i * 44 + 28);
+        ctx.font = '12.5px Georgia, serif';
+        ctx.fillText(rows[i][2], x + w, ry + 24);
+        if (i < rows.length - 1) {
+          ctx.strokeStyle = 'rgba(110,78,36,0.28)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, ry + 32);
+          ctx.lineTo(x + w, ry + 32);
+          ctx.stroke();
+        }
+      }
+      var by = y + rows.length * 40 + 14;
+      var lines = [
+        ['Par purse', par.parSteps * 12],
+        ['Steps taken', -run.steps * 3],
+        ['Wrong turns', -run.wrongTurns * 30],
+        ['Tools spent', -toolsUsed * 12],
+        ['Chart inked', Math.floor(run.explored.size / 6)]
+      ];
+      if (finished) {
+        lines.push(['Beacon lit', 250 + Math.max(0, par.parSteps - run.steps) * 8]);
+      }
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#6d4f22';
+      ctx.font = 'bold 13px Georgia, serif';
+      ctx.fillText('SCORE BREAKDOWN', x, by);
+      for (var j = 0; j < lines.length; j++) {
+        var ly = by + 22 + j * 21;
+        ctx.fillStyle = '#4a3410';
+        ctx.font = '14px Georgia, serif';
+        ctx.fillText(lines[j][0], x + 6, ly);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = lines[j][1] < 0 ? '#9c3324' : '#2e5d2e';
+        ctx.font = 'bold 14px Georgia, serif';
+        ctx.fillText((lines[j][1] < 0 ? '−' : '+') + Math.abs(lines[j][1]), x + w, ly);
+        ctx.textAlign = 'left';
       }
       var score = T.scoreForRun(run);
       if (finished && now && finishAt) {
         var frac = Math.min(1, (now - finishAt) / 1400);
         score = Math.round(score * (1 - Math.pow(1 - frac, 3)));
       }
+      var sy = by + 22 + lines.length * 21 + 16;
+      ctx.strokeStyle = 'rgba(110,78,36,0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, sy - 26);
+      ctx.lineTo(x + w, sy - 26);
+      ctx.stroke();
       ctx.fillStyle = '#6d4f22';
-      ctx.font = 'bold 14px Georgia, serif';
-      ctx.fillText('SCORE', x, y + 5 * 44 + 6);
+      ctx.font = 'bold 15px Georgia, serif';
+      ctx.fillText('SCORE', x, sy + 12);
+      ctx.textAlign = 'right';
       ctx.fillStyle = '#7a4d08';
-      ctx.font = 'bold 40px Georgia, serif';
-      ctx.fillText(String(score), x, y + 5 * 44 + 46);
-      var best = readBestScore(run);
-      ctx.fillStyle = '#7a6a4a';
-      ctx.font = '13px Georgia, serif';
-      ctx.fillText('Seed ' + run.seedText + (best ? ' · best on this seed ' + best : ''), x, y + 5 * 44 + 70);
+      ctx.font = 'bold 42px Georgia, serif';
+      ctx.fillText(String(score), x + w, sy + 16);
+      ctx.textAlign = 'left';
     }
 
     // Read-only summary for screenshot staging checks and curious players.
@@ -665,8 +759,9 @@
     var L = T.LAYOUT;
     if (px < L.viewX || px > L.viewX + L.viewW || py < L.viewY || py > L.viewY + L.viewH) return -1;
     var cam = T.cameraForPlayer(run, playerFloat.x, playerFloat.y);
-    var tx = Math.floor(cam.x + (px - L.viewX) / L.tile);
-    var ty = Math.floor(cam.y + (py - L.viewY) / L.tile);
+    var tile = T.tileSizeForRun(run);
+    var tx = Math.floor(cam.x + (px - L.viewX) / tile);
+    var ty = Math.floor(cam.y + (py - L.viewY) / tile);
     if (tx < 0 || ty < 0 || tx >= run.maze.w || ty >= run.maze.h) return -1;
     return ty * run.maze.w + tx;
   }

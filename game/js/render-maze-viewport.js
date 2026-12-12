@@ -11,8 +11,17 @@
     width: 1280, height: 720,
     viewX: 22, viewY: 22, viewW: 814, viewH: 676,
     panelX: 852, panelY: 22, panelW: 406, panelH: 676,
-    tile: 56
+    tile: 44
   };
+
+  // The camera pulls back as the depths grow, so depth 5 reads as the
+  // biggest maze on screen, not merely the densest parchment. The
+  // mapmaker sprite scales against the tile (below), so pulling back
+  // never shrinks the one figure the player controls.
+  var TILE_BY_DEPTH = [52, 48, 44, 40, 36];
+  function tileSizeForRun(run) {
+    return TILE_BY_DEPTH[Math.max(0, Math.min(4, run.depthIndex || 0))];
+  }
 
   function roundedRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -28,18 +37,19 @@
     ctx.closePath();
   }
 
-  // Camera in tile coordinates, clamped with one tile of sea margin so the
-  // maze edge reads as drowned wall rather than a hard crop of the world.
+  // Camera in tile coordinates, clamped hard to the maze edge: no empty
+  // sea band above the top wall, the frame stays full of maze.
   function cameraForPlayer(run, playerTileX, playerTileY) {
     var maze = run.maze;
-    var viewTilesW = LAYOUT.viewW / LAYOUT.tile;
-    var viewTilesH = LAYOUT.viewH / LAYOUT.tile;
+    var size = tileSizeForRun(run);
+    var viewTilesW = LAYOUT.viewW / size;
+    var viewTilesH = LAYOUT.viewH / size;
     var camX = playerTileX + 0.5 - viewTilesW / 2;
     var camY = playerTileY + 0.5 - viewTilesH / 2;
-    camX = Math.max(-1, Math.min(maze.w + 1 - viewTilesW, camX));
-    camY = Math.max(-1, Math.min(maze.h + 1 - viewTilesH, camY));
-    if (maze.w + 2 < viewTilesW) camX = (maze.w - viewTilesW) / 2;
-    if (maze.h + 2 < viewTilesH) camY = (maze.h - viewTilesH) / 2;
+    camX = Math.max(0, Math.min(maze.w - viewTilesW, camX));
+    camY = Math.max(0, Math.min(maze.h - viewTilesH, camY));
+    if (maze.w < viewTilesW) camX = (maze.w - viewTilesW) / 2;
+    if (maze.h < viewTilesH) camY = (maze.h - viewTilesH) / 2;
     return { x: camX, y: camY };
   }
 
@@ -51,19 +61,31 @@
     var x = T.tileX(run.maze, index);
     var y = T.tileY(run.maze, index);
     if (stage === T.STAGE_WARNING) {
-      ctx.fillStyle = 'rgba(46,90,96,0.45)';
+      // Wet sheen plus chevrons pointing the way the water spreads next:
+      // toward the neighbouring floor tile that floods latest, which is
+      // the direction the front will travel when this tile goes under.
+      var sheen = ctx.createLinearGradient(sx, sy + size, sx, sy);
+      sheen.addColorStop(0, 'rgba(24,96,110,0.72)');
+      sheen.addColorStop(1, 'rgba(46,120,125,0.34)');
+      ctx.fillStyle = sheen;
       ctx.fillRect(sx, sy, size, size);
-      ctx.strokeStyle = 'rgba(190,240,235,0.95)';
-      ctx.lineWidth = 3;
+      var dir = floodSpreadDirection(run, index);
+      ctx.save();
+      ctx.translate(sx + size / 2, sy + size / 2);
+      ctx.rotate(Math.atan2(dir.y, dir.x));
+      ctx.strokeStyle = 'rgba(205,248,242,0.98)';
+      ctx.lineWidth = Math.max(2.6, size * 0.07);
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       for (var c = 0; c < 2; c++) {
-        var cy = sy + size * (0.34 + c * 0.3);
+        var cx = -size * 0.16 + c * size * 0.3;
         ctx.beginPath();
-        ctx.moveTo(sx + size * 0.28, cy);
-        ctx.lineTo(sx + size * 0.5, cy - size * 0.13);
-        ctx.lineTo(sx + size * 0.72, cy);
+        ctx.moveTo(cx - size * 0.1, -size * 0.2);
+        ctx.lineTo(cx + size * 0.1, 0);
+        ctx.lineTo(cx - size * 0.1, size * 0.2);
         ctx.stroke();
       }
+      ctx.restore();
       return;
     }
     var deep = stage === T.STAGE_DEEP;
@@ -86,17 +108,103 @@
       ctx.stroke();
     }
     if (deep) {
-      ctx.strokeStyle = 'rgba(220,250,248,0.5)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(sx + 6, sy + 6); ctx.lineTo(sx + size - 6, sy + size - 6);
-      ctx.moveTo(sx + size - 6, sy + 6); ctx.lineTo(sx + 6, sy + size - 6);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(235,255,252,0.92)';
-      ctx.font = 'bold 11px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('DEEP', sx + size / 2, sy + size - 6);
+      // Drowned ground: dark water, sinking chevrons, rising bubbles.
+      // An icon, not a repeated word.
+      ctx.strokeStyle = 'rgba(220,250,248,0.75)';
+      ctx.lineWidth = Math.max(2.4, size * 0.06);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (var c = 0; c < 2; c++) {
+        var cy = sy + size * (0.3 + c * 0.28);
+        ctx.beginPath();
+        ctx.moveTo(sx + size * 0.3, cy);
+        ctx.lineTo(sx + size * 0.5, cy + size * 0.14);
+        ctx.lineTo(sx + size * 0.7, cy);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(235,255,252,0.8)';
+      for (var b = 0; b < 3; b++) {
+        var bx = sx + size * (0.2 + T.tileHash(x, y, b * 3 + 21) * 0.6);
+        var by = sy + size * (0.14 + T.tileHash(x, y, b * 3 + 22) * 0.7);
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.6 + b * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+  }
+
+  // Which way the water travels from this tile: toward the floor
+  // neighbour whose own flood starts latest. Dead-end tips therefore
+  // point back up their branch — the escape direction and the water's
+  // direction are the same arrow, which is the whole lesson.
+  function floodSpreadDirection(run, index) {
+    var maze = run.maze;
+    var best = null;
+    var bestStart = -Infinity;
+    var around = T.neighboursOf(maze, index);
+    for (var i = 0; i < around.length; i++) {
+      var j = around[i];
+      if (!maze.tiles[j] && !run.broken.has(j)) continue;
+      var start = maze.floodStart[j] + run.sectorOffsets[T.sectorOfTile(maze, j)];
+      if (start > bestStart) { bestStart = start; best = j; }
+    }
+    if (best === null) return { x: 0, y: -1 };
+    return {
+      x: T.tileX(maze, best) - T.tileX(maze, index),
+      y: T.tileY(maze, best) - T.tileY(maze, index)
+    };
+  }
+
+  // The flood front itself: a bright foam edge wherever wet ground
+  // meets dry, so the tide reads as a moving line eating the branches,
+  // not as tiles quietly changing colour one by one.
+  function drawFloodFront(ctx, run, screenX, screenY, size, x0, y0, x1, y1, time) {
+    var maze = run.maze;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (var y = y0; y <= y1; y++) {
+      for (var x = x0; x <= x1; x++) {
+        var index = y * maze.w + x;
+        if (!maze.tiles[index] && !run.broken.has(index)) continue;
+        var stage = T.stageHere(run, index);
+        if (stage === T.STAGE_DRY) continue;
+        var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (var d = 0; d < 4; d++) {
+          var nx = x + dirs[d][0];
+          var ny = y + dirs[d][1];
+          if (nx < 0 || ny < 0 || nx >= maze.w || ny >= maze.h) continue;
+          var nIndex = ny * maze.w + nx;
+          if (!maze.tiles[nIndex] && !run.broken.has(nIndex)) continue;
+          if (T.stageHere(run, nIndex) !== T.STAGE_DRY) continue;
+          var sx = screenX(x);
+          var sy = screenY(y);
+          var wob = Math.sin(time * 0.006 + (x + y) * 1.7) * 1.6;
+          ctx.strokeStyle = stage === T.STAGE_DEEP
+            ? 'rgba(190,245,240,0.95)' : 'rgba(215,250,244,0.8)';
+          ctx.lineWidth = stage === T.STAGE_DEEP ? 4 : 3;
+          ctx.beginPath();
+          if (dirs[d][0] === 1) {
+            ctx.moveTo(sx + size - 1 + wob, sy + 2);
+            ctx.lineTo(sx + size - 1 - wob, sy + size / 2);
+            ctx.lineTo(sx + size - 1 + wob, sy + size - 2);
+          } else if (dirs[d][0] === -1) {
+            ctx.moveTo(sx + 1 + wob, sy + 2);
+            ctx.lineTo(sx + 1 - wob, sy + size / 2);
+            ctx.lineTo(sx + 1 + wob, sy + size - 2);
+          } else if (dirs[d][1] === 1) {
+            ctx.moveTo(sx + 2, sy + size - 1 + wob);
+            ctx.lineTo(sx + size / 2, sy + size - 1 - wob);
+            ctx.lineTo(sx + size - 2, sy + size - 1 + wob);
+          } else {
+            ctx.moveTo(sx + 2, sy + 1 + wob);
+            ctx.lineTo(sx + size / 2, sy + 1 - wob);
+            ctx.lineTo(sx + size - 2, sy + 1 + wob);
+          }
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
   }
 
   function drawFloorTile(ctx, run, index, sx, sy, size, time) {
@@ -114,13 +222,76 @@
       ctx.fillRect(sx, sy, size, size);
     }
     if (index === run.maze.start) {
-      ctx.fillStyle = 'rgba(70,48,20,0.85)';
-      ctx.font = 'bold 10px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('CHART ROOM', sx + size / 2, sy + size - 6);
+      // A small inked compass rose marks the chart room; no label needed.
+      ctx.save();
+      ctx.translate(sx + size / 2, sy + size / 2);
+      ctx.strokeStyle = 'rgba(90,62,28,0.75)';
+      ctx.lineWidth = 2;
+      for (var r = 0; r < 4; r++) {
+        var a = r * Math.PI / 2 + Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * size * 0.3, Math.sin(a) * size * 0.3);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(90,62,28,0.9)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
     drawWaterStages(ctx, run, index, sx, sy, size, time);
+    if (run.broken.has(index)) drawBrokenRubble(ctx, run, index, sx, sy, size);
     if (run.planks.has(index)) drawPlank(ctx, sx, sy, size);
+  }
+
+  // A wall the pick opened stays opened in the picture: a dark jagged
+  // hole through the stone, rubble spilled on both sides, dust settled
+  // into the corridor. Cause and effect in one tile.
+  function drawBrokenRubble(ctx, run, index, sx, sy, size) {
+    var x = T.tileX(run.maze, index);
+    var y = T.tileY(run.maze, index);
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,18,28,0.88)';
+    ctx.beginPath();
+    var pts = 9;
+    for (var p = 0; p < pts; p++) {
+      var a = p / pts * Math.PI * 2;
+      var rr = size * (0.3 + T.tileHash(x, y, p + 31) * 0.16);
+      var px = sx + size / 2 + Math.cos(a) * rr;
+      var py = sy + size / 2 + Math.sin(a) * rr * 0.82;
+      if (p === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(240,230,200,0.85)';
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    for (var s = 0; s < 7; s++) {
+      var rx = sx + size * (0.08 + T.tileHash(x, y, s * 2 + 41) * 0.84);
+      var ry = sy + size * (0.1 + T.tileHash(x, y, s * 2 + 42) * 0.8);
+      var rs = size * (0.07 + T.tileHash(x, y, s + 51) * 0.09);
+      ctx.fillStyle = s % 2 ? '#33506e' : '#24415f';
+      ctx.strokeStyle = 'rgba(8,18,30,0.8)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(rx - rs, ry + rs * 0.7);
+      ctx.lineTo(rx - rs * 0.2, ry - rs);
+      ctx.lineTo(rx + rs, ry + rs * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(216,201,163,0.5)';
+    for (var d = 0; d < 6; d++) {
+      ctx.beginPath();
+      ctx.arc(sx + size * T.tileHash(x, y, d + 61),
+        sy + size * T.tileHash(x, y, d + 71), 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawPlank(ctx, sx, sy, size) {
@@ -146,29 +317,54 @@
     var x = T.tileX(maze, index);
     var y = T.tileY(maze, index);
     var below = y + 1 < maze.h ? maze.tiles[index + maze.w] : 0;
+    var above = y > 0 ? maze.tiles[index - maze.w] : 0;
+    // Stone that varies tile to tile — tone, strata, wear — so a wall
+    // run reads as one drowned building, not a row of identical pillars.
+    var tone = T.tileHash(x, y, 3);
+    var tops = ['#3d5f82', '#38597a', '#33506e', '#40648a'];
+    var mids = ['#28476a', '#24415f', '#203a56', '#2a4c70'];
+    var pick = Math.floor(tone * 4) % 4;
     ctx.fillStyle = '#16283f';
     ctx.fillRect(sx, sy, size, size);
-    var grad = ctx.createLinearGradient(sx, sy, sx, sy + size);
-    grad.addColorStop(0, '#38597a');
-    grad.addColorStop(0.55, '#24415f');
+    var grad = ctx.createLinearGradient(sx, sy, sx + size * 0.3, sy + size);
+    grad.addColorStop(0, tops[pick]);
+    grad.addColorStop(0.55, mids[pick]);
     grad.addColorStop(1, '#182d45');
     ctx.fillStyle = grad;
-    ctx.fillRect(sx + 1, sy + 1, size - 2, size - 2);
-    ctx.fillStyle = 'rgba(165,205,235,0.32)';
-    ctx.fillRect(sx + 1, sy + 1, size - 2, 5);
-    ctx.strokeStyle = 'rgba(8,18,30,0.55)';
-    ctx.lineWidth = 1.5;
-    var row = T.tileHash(x, y, 9) > 0.5 ? 0.38 : 0.62;
-    ctx.beginPath();
-    ctx.moveTo(sx + 3, sy + size * row);
-    ctx.lineTo(sx + size - 3, sy + size * row);
-    var joint = 0.3 + T.tileHash(x, y, 11) * 0.4;
-    ctx.moveTo(sx + size * joint, sy + 4);
-    ctx.lineTo(sx + size * joint, sy + size * row);
-    ctx.stroke();
+    ctx.fillRect(sx, sy, size, size);
+    if (above) {
+      // Lit top edge only where the wall actually faces a corridor.
+      ctx.fillStyle = 'rgba(175,215,240,0.4)';
+      ctx.fillRect(sx, sy, size, 4);
+    }
+    ctx.strokeStyle = 'rgba(8,18,30,0.5)';
+    ctx.lineWidth = 1.4;
+    var rows = 1 + Math.floor(T.tileHash(x, y, 9) * 2);
+    for (var r = 0; r < rows; r++) {
+      var rowY = size * (0.3 + r * 0.34 + T.tileHash(x, y, 13 + r) * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(sx + 2, sy + rowY);
+      ctx.lineTo(sx + size - 2, sy + rowY + (T.tileHash(x, y, 17 + r) - 0.5) * 3);
+      ctx.stroke();
+      var joint = 0.2 + T.tileHash(x, y, 11 + r * 7) * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(sx + size * joint, sy + rowY - size * 0.24);
+      ctx.lineTo(sx + size * joint, sy + rowY);
+      ctx.stroke();
+    }
+    if (T.tileHash(x, y, 23) > 0.72) {
+      // Salt stain / algae bloom on the odd block.
+      ctx.fillStyle = 'rgba(90,160,140,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(sx + size * (0.25 + tone * 0.5), sy + size * 0.68,
+        size * 0.24, size * 0.13, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     if (below) {
-      ctx.fillStyle = 'rgba(4,12,22,0.4)';
-      ctx.fillRect(sx, sy + size - 3, size, 7);
+      ctx.fillStyle = 'rgba(4,12,22,0.45)';
+      ctx.fillRect(sx, sy + size - 4, size, 8);
+      ctx.fillStyle = 'rgba(190,220,240,0.28)';
+      ctx.fillRect(sx, sy + size - 5, size, 2);
     }
     if (maze.crackedIndexOf.has(index) && !run.broken.has(index)) {
       ctx.strokeStyle = 'rgba(240,230,200,0.95)';
@@ -184,10 +380,21 @@
       ctx.moveTo(sx + size * 0.58, sy + size * 0.55);
       ctx.lineTo(sx + size * 0.82, sy + size * 0.68);
       ctx.stroke();
-      ctx.fillStyle = '#f4ead0';
-      ctx.font = 'bold 10px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('CRACKED', sx + size / 2, sy + size - 5);
+      // A pick glyph in the corner says "breakable" without a word.
+      ctx.save();
+      ctx.translate(sx + size * 0.8, sy + size * 0.2);
+      ctx.rotate(0.5);
+      ctx.strokeStyle = '#f4ead0';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.13, -size * 0.02);
+      ctx.quadraticCurveTo(0, -size * 0.14, size * 0.13, -size * 0.02);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -size * 0.08);
+      ctx.lineTo(size * 0.05, size * 0.12);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -211,10 +418,14 @@
       ctx.lineTo(Math.cos(a) * size * 0.27, Math.sin(a) * size * 0.27);
       ctx.stroke();
     }
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 10px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(spent ? 'SPENT' : 'SLUICE', 0, size * 0.47);
+    if (spent) {
+      ctx.strokeStyle = 'rgba(240,240,240,0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-size * 0.2, size * 0.2);
+      ctx.lineTo(size * 0.2, -size * 0.2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -254,10 +465,6 @@
     ctx.beginPath();
     ctx.arc(cx - 3, cy - size * 0.2, size * 0.07, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#5a3a06';
-    ctx.font = 'bold 11px Georgia, serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('BEACON', cx, sy + size - 4);
   }
 
   // The mapmaker is drawn oversized against the tile, ringed at the feet
@@ -266,20 +473,23 @@
   function drawPlayerMapmaker(ctx, sx, sy, size, facing, time, wading) {
     var cx = sx + size / 2;
     var cy = sy + size / 2 + Math.sin(time * 0.008) * 1.6;
-    var u = size * 1.38;
+    // Fixed on-screen stature whatever the camera distance: the sprite
+    // is sized in pixels first, tile fraction second.
+    var u = Math.max(size * 1.38, 76);
+    var ringR = Math.max(size * 0.4, 19);
     ctx.fillStyle = 'rgba(10,20,30,0.4)';
     ctx.beginPath();
-    ctx.ellipse(cx, sy + size * 0.92, size * 0.36, size * 0.12, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, sy + size * 0.92, ringR * 0.9, ringR * 0.3, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,246,224,0.95)';
     ctx.lineWidth = 3.4;
     ctx.beginPath();
-    ctx.ellipse(cx, sy + size * 0.9, size * 0.4, size * 0.14, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, sy + size * 0.9, ringR, ringR * 0.35, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.strokeStyle = 'rgba(24,16,10,0.9)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(cx, sy + size * 0.9, size * 0.46, size * 0.17, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, sy + size * 0.9, ringR * 1.15, ringR * 0.42, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = '#8e2f22';
     ctx.strokeStyle = '#2a140d';
@@ -330,7 +540,7 @@
 
   function drawMazeViewport(ctx, run, view) {
     var maze = run.maze;
-    var size = LAYOUT.tile;
+    var size = tileSizeForRun(run);
     ctx.save();
     roundedRect(ctx, LAYOUT.viewX, LAYOUT.viewY, LAYOUT.viewW, LAYOUT.viewH, 16);
     ctx.clip();
@@ -370,6 +580,28 @@
         }
       }
     }
+    drawFloodFront(ctx, run, screenX, screenY, size, x0, y0, x1, y1, view.time);
+    // Ground the lantern has not reached sits in blue dusk — visible,
+    // readable, but plainly uncharted. Explored ground stays warm.
+    ctx.fillStyle = 'rgba(6,20,38,0.2)';
+    for (y = y0; y <= y1; y++) {
+      for (x = x0; x <= x1; x++) {
+        index = y * maze.w + x;
+        if (!run.explored.has(index) && index !== maze.exit) {
+          ctx.fillRect(screenX(x), screenY(y), size, size);
+        }
+      }
+    }
+    // The lantern's own pool of light around the mapmaker, warm against
+    // the cold maze; the beacon is drawn after it and outshines it.
+    var pcx = screenX(view.playerTileX) + size / 2;
+    var pcy = screenY(view.playerTileY) + size / 2;
+    var lamp = ctx.createRadialGradient(pcx, pcy, size * 0.6, pcx, pcy, size * 4.6);
+    lamp.addColorStop(0, 'rgba(255,226,160,0.20)');
+    lamp.addColorStop(0.55, 'rgba(255,214,140,0.07)');
+    lamp.addColorStop(1, 'rgba(4,14,26,0.16)');
+    ctx.fillStyle = lamp;
+    ctx.fillRect(LAYOUT.viewX, LAYOUT.viewY, LAYOUT.viewW, LAYOUT.viewH);
     if (view.selectedTool) drawToolTargets(ctx, run, view, screenX, screenY, size);
     drawBeaconBeam(ctx, screenX(T.tileX(maze, maze.exit)), screenY(T.tileY(maze, maze.exit)),
       size, view.time, run.status === 'finished');
@@ -416,8 +648,8 @@
     var maze = run.maze;
     var ex = T.tileX(maze, maze.exit) + 0.5;
     var ey = T.tileY(maze, maze.exit) + 0.5;
-    var viewTilesW = LAYOUT.viewW / LAYOUT.tile;
-    var viewTilesH = LAYOUT.viewH / LAYOUT.tile;
+    var viewTilesW = LAYOUT.viewW / tileSizeForRun(run);
+    var viewTilesH = LAYOUT.viewH / tileSizeForRun(run);
     if (ex > cam.x && ex < cam.x + viewTilesW && ey > cam.y && ey < cam.y + viewTilesH) return;
     var angle = Math.atan2(ey - (T.tileY(maze, run.pos) + 0.5), ex - (T.tileX(maze, run.pos) + 0.5));
     var cx = LAYOUT.viewX + LAYOUT.viewW / 2 + Math.cos(angle) * (LAYOUT.viewW / 2 - 44);
@@ -460,6 +692,7 @@
 
   // Public surface: layout first, because the parchment panel shares it.
   T.LAYOUT = LAYOUT;
+  T.tileSizeForRun = tileSizeForRun;
   T.roundedRect = roundedRect;
   T.cameraForPlayer = cameraForPlayer;
   T.drawMazeViewport = drawMazeViewport;

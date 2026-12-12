@@ -111,8 +111,11 @@
       ctx.fill();
       ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(66,36,12,0.95)';
-    ctx.lineWidth = Math.max(2.2, cell * 0.26);
+    if (revealAll) drawOptimalRouteLine(ctx, run, mx, my, cell);
+    // The player's own ink: thick, dark red-brown, drawn over the
+    // optimal line so every detour and wrong turn shows against it.
+    ctx.strokeStyle = 'rgba(255,250,232,0.9)';
+    ctx.lineWidth = Math.max(4.2, cell * 0.42);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -123,7 +126,34 @@
       else ctx.lineTo(rx, ry);
     }
     ctx.stroke();
-    if (revealAll) drawOptimalRouteLine(ctx, run, mx, my, cell);
+    ctx.strokeStyle = revealAll ? '#8e2f22' : 'rgba(66,36,12,0.95)';
+    ctx.lineWidth = Math.max(2.8, cell * 0.3);
+    ctx.beginPath();
+    for (var r2 = 0; r2 < run.route.length; r2++) {
+      var qx = mx(T.tileX(maze, run.route[r2])) + cell / 2;
+      var qy = my(T.tileY(maze, run.route[r2])) + cell / 2;
+      if (r2 === 0) ctx.moveTo(qx, qy);
+      else ctx.lineTo(qx, qy);
+    }
+    ctx.stroke();
+    if (revealAll) {
+      // Red studs where the ink left the optimal route: the wrong
+      // turns, marked on the chart they cost.
+      var optimal = new Set(maze.solution.route);
+      ctx.fillStyle = '#c0392b';
+      ctx.strokeStyle = '#fff6e0';
+      ctx.lineWidth = 1.6;
+      for (var w = 0; w < run.route.length; w++) {
+        if (optimal.has(run.route[w])) continue;
+        if (w > 0 && !optimal.has(run.route[w - 1])) continue;
+        ctx.beginPath();
+        ctx.arc(mx(T.tileX(maze, run.route[w])) + cell / 2,
+          my(T.tileY(maze, run.route[w])) + cell / 2,
+          Math.max(4, cell * 0.34), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
     drawMapStar(ctx, mx(T.tileX(maze, maze.exit)) + cell / 2,
       my(T.tileY(maze, maze.exit)) + cell / 2, Math.max(6, cell * 0.55));
     ctx.fillStyle = '#7a3b2e';
@@ -334,35 +364,38 @@
       run.wrongTurns ? '#9c3324' : '#33240f');
   }
 
+  // A legend big enough to actually read, in two rows, with the same
+  // icons the maze wears. No footer: seed and ink percentage live on
+  // the results screen, where they belong.
   function drawHookAndLegend(ctx, run, view) {
     var L = T.LAYOUT;
     var x = L.panelX + 18;
-    var y = L.panelY + 592;
-    ctx.font = 'bold 13px Georgia, serif';
+    var y = L.panelY + 612;
     ctx.textAlign = 'left';
-    var items = [
-      ['#b7c39a', 'warning'], ['#4d97a3', 'shallow ×2'], ['#155e73', 'deep'],
-      ['#8a6a44', 'cracked'], ['#2e7f8f', 'sluice']
+    var rows = [
+      [['#b7c39a', 'warning'], ['#4d97a3', 'shallow ×2'], ['#155e73', 'deep']],
+      [['#8a6a44', 'cracked'], ['#2e7f8f', 'sluice'], ['#ffb52e', 'beacon']]
     ];
-    var cx = x;
-    for (var i = 0; i < items.length; i++) {
-      ctx.fillStyle = items[i][0];
-      ctx.fillRect(cx, y - 10, 13, 13);
-      ctx.strokeStyle = 'rgba(70,48,20,0.7)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(cx, y - 10, 13, 13);
-      ctx.fillStyle = '#4a3410';
-      ctx.fillText(items[i][1], cx + 17, y + 1);
-      cx += 17 + ctx.measureText(items[i][1]).width + 12;
+    ctx.font = 'bold 15.5px Georgia, serif';
+    for (var r = 0; r < rows.length; r++) {
+      var cx = x;
+      for (var i = 0; i < rows[r].length; i++) {
+        ctx.fillStyle = rows[r][i][0];
+        T.roundedRect(ctx, cx, y + r * 27 - 14, 18, 18, 4);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(70,48,20,0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.fillStyle = '#4a3410';
+        ctx.fillText(rows[r][i][1], cx + 23, y + r * 27);
+        cx += 23 + ctx.measureText(rows[r][i][1]).width + 16;
+      }
     }
     ctx.fillStyle = '#5d421c';
-    ctx.font = '12.5px Georgia, serif';
+    ctx.font = '13px Georgia, serif';
     var prompt = view.tutorialText ||
-      'WASD move · 1/2/3 tools, sluice previews first · P pause';
-    ctx.fillText(prompt, x, y + 26);
-    var inked = Math.round(100 * run.explored.size / (run.maze.w * run.maze.h));
-    ctx.fillText('Seed ' + run.seedText + ' · map ' + inked + '% inked · amber is always the beacon',
-      x, y + 46);
+      'WASD move · 1/2/3 tools · P pause · M mute';
+    ctx.fillText(prompt, x, y + 54);
   }
 
   function drawParchmentPanel(ctx, run, view) {
