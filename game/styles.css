@@ -1,0 +1,45 @@
+/* TIDEMAPPER page frame: deep sea around the chart table. The canvas
+   scales to the window while its 16:9 stage and mouse geometry stay true. */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: radial-gradient(120% 90% at 50% 0%, #123049 0%, #081a2a 55%, #040d17 100%);
+  color: #e8dcc0;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+#tidemapper-stage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+}
+
+#tidemapper-canvas {
+  width: min(1280px, 98vw, calc((100vh - 90px) * 16 / 9));
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(190, 215, 230, 0.25);
+  background: #050f1a;
+  cursor: pointer;
+}
+
+/* One quiet line of instructions under the stage, never over the game. */
+#tidemapper-help {
+  max-width: 1080px;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.45;
+  color: rgba(232, 220, 192, 0.78);
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TIDEMAPPER — dead ends flood first</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- One canvas, ten classic scripts in dependency order, zero network. -->
+<main id="tidemapper-stage">
+  <canvas id="tidemapper-canvas" width="1280" height="720"></canvas>
+  <p id="tidemapper-help">
+    You are the mapmaker of a sinking lighthouse maze. Ink the corridors on
+    your parchment, spend pick, sluice and planks where they change the
+    route, and reach the amber beacon before the tide does — the dead ends
+    flood first. WASD or arrow keys move; 1, 2, 3 select a tool; click a
+    tool, then its highlighted target. P pauses, M mutes, R retries the
+    same seed, N begins a new run.
+  </p>
+</main>
+<script src="js/seeded-random.js"></script>
+<script src="js/tide-and-flood-order.js"></script>
+<script src="js/solver-and-par.js"></script>
+<script src="js/maze-generator.js"></script>
+<script src="js/game-state-and-run.js"></script>
+<script src="js/audio-synth.js"></script>
+<script src="js/input-and-buffer.js"></script>
+<script src="js/render-maze-viewport.js"></script>
+<script src="js/render-parchment-map-and-hud.js"></script>
+<script src="js/main-and-screens.js"></script>
+</body>
+</html>
