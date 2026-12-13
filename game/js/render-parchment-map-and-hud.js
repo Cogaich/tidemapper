@@ -81,9 +81,9 @@
           continue;
         }
         var stage = T.stageHere(run, index);
-        ctx.fillStyle = stage === T.STAGE_DEEP ? '#0a94c4'
-          : stage === T.STAGE_SHALLOW ? '#3fd2e8'
-          : stage === T.STAGE_WARNING ? '#a8dcc0' : '#fbf3da';
+        ctx.fillStyle = stage === T.STAGE_DEEP ? '#155e73'
+          : stage === T.STAGE_SHALLOW ? '#4d97a3'
+          : stage === T.STAGE_WARNING ? '#b7c39a' : '#fbf3da';
         ctx.fillRect(mx(x) + 0.5, my(y) + 0.5, cell - 1, cell - 1);
         if (stage >= T.STAGE_SHALLOW) {
           ctx.strokeStyle = 'rgba(230,250,248,0.75)';
@@ -373,7 +373,7 @@
     var y = L.panelY + 612;
     ctx.textAlign = 'left';
     var rows = [
-      [['#a8dcc0', 'warning'], ['#3fd2e8', 'shallow ×2'], ['#0a94c4', 'deep']],
+      [['#b7c39a', 'warning'], ['#4d97a3', 'shallow ×2'], ['#155e73', 'deep']],
       [['#8a6a44', 'cracked'], ['#2e7f8f', 'sluice'], ['#ffb52e', 'beacon']]
     ];
     ctx.font = 'bold 15.5px Georgia, serif';

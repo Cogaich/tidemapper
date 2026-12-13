@@ -30,7 +30,7 @@ maze ends, and the safest ground is the route you were meant to take.
   trades one quadrant's water for another's.
 - The sluice is a priced decision, never a blind one. Standing on a gate
   wheel and pressing 2 arms a preview: both quadrants tint on the map
-  and are outlined and labelled in the maze, and a card states the
+  and in the maze itself, and a card states the
   trade in numbers — the drained
   quadrant is held back three tide intervals and charted onto your
   parchment, the flooded quadrant is advanced only one interval, so no

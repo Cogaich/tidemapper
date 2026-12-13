@@ -400,10 +400,10 @@
       };
     }
 
-    // The armed preview: tinted quadrants on the parchment map, but in
-    // the maze itself only a sector outline and label — a full wash
-    // over the corridors fights the water and walls for readability.
-    // A card prices the trade before the player commits.
+    // The armed preview: both quadrants tinted where they will change —
+    // pale held-back ground for the drain, blue for the flood — on the
+    // parchment map and in the maze itself, plus a card that prices the
+    // trade in steps and tiles before the player commits.
     function drawSluicePreview(playerFloat) {
       var L = T.LAYOUT;
       var maze = run.maze;
@@ -431,43 +431,18 @@
       ctx.fillText(preview.floodName + ' FLOODS',
         ox + (flood.x0 + flood.x1) / 2 * cell, oy + flood.y0 * cell + 16);
       ctx.restore();
-      // Outline and label only over the maze viewport: the corridors,
-      // water, and player stay exactly as readable as unpreviewed.
+      // Matching wash over the maze viewport.
       var cam = T.cameraForPlayer(run, playerFloat.x, playerFloat.y);
-      var tile = T.tileSizeForRun(run);
       ctx.save();
       T.roundedRect(ctx, L.viewX, L.viewY, L.viewW, L.viewH, 16);
       ctx.clip();
-      var sectors = [
-        { bounds: drain, label: preview.drainName + ' DRAINS', edge: '#7ee787' },
-        { bounds: flood, label: preview.floodName + ' FLOODS', edge: '#39c6e8' }
-      ];
-      for (var s = 0; s < sectors.length; s++) {
-        var b = sectors[s].bounds;
-        var rx = L.viewX + (b.x0 - cam.x) * tile;
-        var ry = L.viewY + (b.y0 - cam.y) * tile;
-        var rw = (b.x1 - b.x0) * tile;
-        var rh = (b.y1 - b.y0) * tile;
-        ctx.strokeStyle = sectors[s].edge;
-        ctx.lineWidth = 3.5;
-        ctx.setLineDash([12, 7]);
-        ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
-        ctx.setLineDash([]);
-        // Label pill pinned inside the visible part of the sector.
-        ctx.font = 'bold 14px Georgia, serif';
-        var labelW = ctx.measureText(sectors[s].label).width + 20;
-        var labelX = Math.max(L.viewX + 10, Math.min(rx + 10, L.viewX + L.viewW - labelW - 10));
-        var labelY = Math.max(L.viewY + 10, Math.min(ry + 10, L.viewY + L.viewH - 40));
-        ctx.fillStyle = 'rgba(6,26,40,0.88)';
-        T.roundedRect(ctx, labelX, labelY, labelW, 26, 8);
-        ctx.fill();
-        ctx.strokeStyle = sectors[s].edge;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.fillStyle = '#f2fbff';
-        ctx.textAlign = 'center';
-        ctx.fillText(sectors[s].label, labelX + labelW / 2, labelY + 18);
-      }
+      var tile = T.tileSizeForRun(run);
+      ctx.fillStyle = 'rgba(140,220,130,0.16)';
+      ctx.fillRect(L.viewX + (drain.x0 - cam.x) * tile, L.viewY + (drain.y0 - cam.y) * tile,
+        (drain.x1 - drain.x0) * tile, (drain.y1 - drain.y0) * tile);
+      ctx.fillStyle = 'rgba(40,130,190,0.26)';
+      ctx.fillRect(L.viewX + (flood.x0 - cam.x) * tile, L.viewY + (flood.y0 - cam.y) * tile,
+        (flood.x1 - flood.x0) * tile, (flood.y1 - flood.y0) * tile);
       ctx.restore();
       // The price card, small and plain: two priced lines and the
       // decision, nothing else. The maze stays the picture.

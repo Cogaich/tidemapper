@@ -1,9 +1,7 @@
-// TIDEMAPPER maze viewport, tuned for the 400px test: near-black navy
-// walls with no decoration, bright sand corridors, bright cyan water
-// that cannot be mistaken for stone, and amber kept for the beacon
-// alone. Walls, corridors, water, player, and exit must each read
-// instantly shrunk to a thumbnail, so contrast does the work that
-// texture used to do.
+// TIDEMAPPER maze viewport: dark blue stone, pale sand, teal water, and
+// amber kept for the beacon alone so the way out is findable at a glance.
+// Lit wall tops, soft shadows, and labelled hazards keep every corridor
+// and flood stage readable even shrunk to a thumbnail.
 (function () {
   'use strict';
   var root = typeof window !== 'undefined' ? window : globalThis;
@@ -55,21 +53,8 @@
     return { x: camX, y: camY };
   }
 
-  // Is this wet tile on the flood front, touching dry floor? Front
-  // tiles earn the markers; interior water stays plain bright cyan.
-  function touchesDryGround(run, index) {
-    var around = T.neighboursOf(run.maze, index);
-    for (var i = 0; i < around.length; i++) {
-      var j = around[i];
-      if ((run.maze.tiles[j] || run.broken.has(j)) &&
-          T.stageHere(run, j) === T.STAGE_DRY) return true;
-    }
-    return false;
-  }
-
-  // Flood stages never rely on colour alone: warning wears chevrons
-  // pointing the way the water spreads, deep wears one chevron at the
-  // front, and the foam edge lines every wet/dry boundary.
+  // Flood stages never rely on colour alone: warning wears chevrons,
+  // shallow wears ripples, deep wears a cross-hatch and its own name.
   function drawWaterStages(ctx, run, index, sx, sy, size, time) {
     var stage = T.stageHere(run, index);
     if (stage === T.STAGE_DRY) return;
@@ -80,8 +65,8 @@
       // toward the neighbouring floor tile that floods latest, which is
       // the direction the front will travel when this tile goes under.
       var sheen = ctx.createLinearGradient(sx, sy + size, sx, sy);
-      sheen.addColorStop(0, 'rgba(0,176,216,0.62)');
-      sheen.addColorStop(1, 'rgba(64,208,232,0.30)');
+      sheen.addColorStop(0, 'rgba(24,96,110,0.72)');
+      sheen.addColorStop(1, 'rgba(46,120,125,0.34)');
       ctx.fillStyle = sheen;
       ctx.fillRect(sx, sy, size, size);
       var dir = floodSpreadDirection(run, index);
@@ -104,39 +89,47 @@
       return;
     }
     var deep = stage === T.STAGE_DEEP;
-    // Bright cyan, unmistakably water against the near-black walls:
-    // shallow is pale sky-cyan, deep is saturated mid-cyan. The colour
-    // gap carries the stage; icons are rationed to the flood front.
     var grad = ctx.createLinearGradient(sx, sy, sx, sy + size);
-    grad.addColorStop(0, deep ? '#0a94c4' : '#3fd2e8');
-    grad.addColorStop(1, deep ? '#0673a3' : '#17b3d4');
+    grad.addColorStop(0, deep ? '#0d4a5e' : '#1d7d8c');
+    grad.addColorStop(1, deep ? '#07303f' : '#14616f');
     ctx.fillStyle = grad;
     ctx.fillRect(sx, sy, size, size);
-    // One quiet ripple per tile, no more: a field of glyphs turns to
-    // noise at thumbnail size, a single wave line still says water.
-    ctx.strokeStyle = 'rgba(240,255,255,0.5)';
+    ctx.strokeStyle = deep ? 'rgba(160,225,230,0.35)' : 'rgba(200,245,240,0.55)';
     ctx.lineWidth = 2;
-    var phase = time * 0.002 + (x * 3 + y * 5) * 0.7;
-    var ry = sy + size * 0.55 + Math.sin(phase) * 2;
-    ctx.beginPath();
-    for (var px = 0; px <= size; px += 7) {
-      var wy = ry + Math.sin(phase + px * 0.22) * 2.2;
-      if (px === 0) ctx.moveTo(sx + px + 3, wy);
-      else ctx.lineTo(sx + px - 3, wy);
+    for (var r = 0; r < 3; r++) {
+      var phase = time * 0.002 + (x * 3 + y * 5 + r * 2) * 0.7;
+      var ry = sy + size * (0.25 + r * 0.25) + Math.sin(phase) * 2;
+      ctx.beginPath();
+      for (var px = 0; px <= size; px += 7) {
+        var wy = ry + Math.sin(phase + px * 0.22) * 2.2;
+        if (px === 0) ctx.moveTo(sx + px + 3, wy);
+        else ctx.lineTo(sx + px - 3, wy);
+      }
+      ctx.stroke();
     }
-    ctx.stroke();
-    if (deep && touchesDryGround(run, index)) {
-      // One sinking chevron, only where deep water meets dry ground:
-      // the front is marked, the drowned interior stays clean cyan.
-      ctx.strokeStyle = 'rgba(245,255,255,0.9)';
-      ctx.lineWidth = Math.max(2.6, size * 0.07);
+    if (deep) {
+      // Drowned ground: dark water, sinking chevrons, rising bubbles.
+      // An icon, not a repeated word.
+      ctx.strokeStyle = 'rgba(220,250,248,0.75)';
+      ctx.lineWidth = Math.max(2.4, size * 0.06);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(sx + size * 0.32, sy + size * 0.3);
-      ctx.lineTo(sx + size * 0.5, sy + size * 0.46);
-      ctx.lineTo(sx + size * 0.68, sy + size * 0.3);
-      ctx.stroke();
+      for (var c = 0; c < 2; c++) {
+        var cy = sy + size * (0.3 + c * 0.28);
+        ctx.beginPath();
+        ctx.moveTo(sx + size * 0.3, cy);
+        ctx.lineTo(sx + size * 0.5, cy + size * 0.14);
+        ctx.lineTo(sx + size * 0.7, cy);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(235,255,252,0.8)';
+      for (var b = 0; b < 3; b++) {
+        var bx = sx + size * (0.2 + T.tileHash(x, y, b * 3 + 21) * 0.6);
+        var by = sy + size * (0.14 + T.tileHash(x, y, b * 3 + 22) * 0.7);
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.6 + b * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -217,15 +210,15 @@
   function drawFloorTile(ctx, run, index, sx, sy, size, time) {
     var x = T.tileX(run.maze, index);
     var y = T.tileY(run.maze, index);
-    ctx.fillStyle = (x + y) % 2 === 0 ? '#f0dcb0' : '#e6d0a0';
+    ctx.fillStyle = (x + y) % 2 === 0 ? '#d9c49a' : '#cfb98d';
     ctx.fillRect(sx, sy, size, size);
-    ctx.fillStyle = 'rgba(140,110,64,0.22)';
-    for (var s = 0; s < 3; s++) {
+    ctx.fillStyle = 'rgba(120,92,52,0.35)';
+    for (var s = 0; s < 5; s++) {
       ctx.fillRect(sx + T.tileHash(x, y, s * 2 + 1) * (size - 4),
         sy + T.tileHash(x, y, s * 2 + 2) * (size - 4), 2.4, 2.4);
     }
     if (run.visited.has(index)) {
-      ctx.fillStyle = 'rgba(120,88,44,0.10)';
+      ctx.fillStyle = 'rgba(90,64,32,0.13)';
       ctx.fillRect(sx, sy, size, size);
     }
     if (index === run.maze.start) {
@@ -325,23 +318,52 @@
     var y = T.tileY(maze, index);
     var below = y + 1 < maze.h ? maze.tiles[index + maze.w] : 0;
     var above = y > 0 ? maze.tiles[index - maze.w] : 0;
-    // Plain near-black navy, no per-tile decoration at all: at 400px a
-    // wall must be one dark mass against bright sand and cyan water,
-    // and strata, joints, and stains only blur that boundary.
-    var grad = ctx.createLinearGradient(sx, sy, sx, sy + size);
-    grad.addColorStop(0, '#17334f');
-    grad.addColorStop(1, '#0a1c30');
+    // Stone that varies tile to tile — tone, strata, wear — so a wall
+    // run reads as one drowned building, not a row of identical pillars.
+    var tone = T.tileHash(x, y, 3);
+    var tops = ['#3d5f82', '#38597a', '#33506e', '#40648a'];
+    var mids = ['#28476a', '#24415f', '#203a56', '#2a4c70'];
+    var pick = Math.floor(tone * 4) % 4;
+    ctx.fillStyle = '#16283f';
+    ctx.fillRect(sx, sy, size, size);
+    var grad = ctx.createLinearGradient(sx, sy, sx + size * 0.3, sy + size);
+    grad.addColorStop(0, tops[pick]);
+    grad.addColorStop(0.55, mids[pick]);
+    grad.addColorStop(1, '#182d45');
     ctx.fillStyle = grad;
     ctx.fillRect(sx, sy, size, size);
     if (above) {
       // Lit top edge only where the wall actually faces a corridor.
-      ctx.fillStyle = 'rgba(170,212,242,0.55)';
-      ctx.fillRect(sx, sy, size, 3);
+      ctx.fillStyle = 'rgba(175,215,240,0.4)';
+      ctx.fillRect(sx, sy, size, 4);
+    }
+    ctx.strokeStyle = 'rgba(8,18,30,0.5)';
+    ctx.lineWidth = 1.4;
+    var rows = 1 + Math.floor(T.tileHash(x, y, 9) * 2);
+    for (var r = 0; r < rows; r++) {
+      var rowY = size * (0.3 + r * 0.34 + T.tileHash(x, y, 13 + r) * 0.12);
+      ctx.beginPath();
+      ctx.moveTo(sx + 2, sy + rowY);
+      ctx.lineTo(sx + size - 2, sy + rowY + (T.tileHash(x, y, 17 + r) - 0.5) * 3);
+      ctx.stroke();
+      var joint = 0.2 + T.tileHash(x, y, 11 + r * 7) * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(sx + size * joint, sy + rowY - size * 0.24);
+      ctx.lineTo(sx + size * joint, sy + rowY);
+      ctx.stroke();
+    }
+    if (T.tileHash(x, y, 23) > 0.72) {
+      // Salt stain / algae bloom on the odd block.
+      ctx.fillStyle = 'rgba(90,160,140,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(sx + size * (0.25 + tone * 0.5), sy + size * 0.68,
+        size * 0.24, size * 0.13, 0.4, 0, Math.PI * 2);
+      ctx.fill();
     }
     if (below) {
-      ctx.fillStyle = 'rgba(2,8,16,0.55)';
+      ctx.fillStyle = 'rgba(4,12,22,0.45)';
       ctx.fillRect(sx, sy + size - 4, size, 8);
-      ctx.fillStyle = 'rgba(200,228,248,0.35)';
+      ctx.fillStyle = 'rgba(190,220,240,0.28)';
       ctx.fillRect(sx, sy + size - 5, size, 2);
     }
     if (maze.crackedIndexOf.has(index) && !run.broken.has(index)) {
@@ -559,10 +581,9 @@
       }
     }
     drawFloodFront(ctx, run, screenX, screenY, size, x0, y0, x1, y1, view.time);
-    // Ground the lantern has not reached sits in a light blue dusk —
-    // at least 75% brightness once the lamp falloff below is counted,
-    // so uncharted maze stays plainly readable, just cooler.
-    ctx.fillStyle = 'rgba(6,20,38,0.12)';
+    // Ground the lantern has not reached sits in blue dusk — visible,
+    // readable, but plainly uncharted. Explored ground stays warm.
+    ctx.fillStyle = 'rgba(6,20,38,0.2)';
     for (y = y0; y <= y1; y++) {
       for (x = x0; x <= x1; x++) {
         index = y * maze.w + x;
@@ -578,7 +599,7 @@
     var lamp = ctx.createRadialGradient(pcx, pcy, size * 0.6, pcx, pcy, size * 4.6);
     lamp.addColorStop(0, 'rgba(255,226,160,0.20)');
     lamp.addColorStop(0.55, 'rgba(255,214,140,0.07)');
-    lamp.addColorStop(1, 'rgba(4,14,26,0.05)');
+    lamp.addColorStop(1, 'rgba(4,14,26,0.16)');
     ctx.fillStyle = lamp;
     ctx.fillRect(LAYOUT.viewX, LAYOUT.viewY, LAYOUT.viewW, LAYOUT.viewH);
     if (view.selectedTool) drawToolTargets(ctx, run, view, screenX, screenY, size);
@@ -596,7 +617,7 @@
         LAYOUT.viewX + LAYOUT.viewW / 2, LAYOUT.viewY + LAYOUT.viewH / 2, LAYOUT.viewW * 0.22,
         LAYOUT.viewX + LAYOUT.viewW / 2, LAYOUT.viewY + LAYOUT.viewH / 2, LAYOUT.viewW * 0.62);
       dim.addColorStop(0, 'rgba(4,14,24,0)');
-      dim.addColorStop(1, 'rgba(4,14,24,' + (0.24 * proximity).toFixed(3) + ')');
+      dim.addColorStop(1, 'rgba(4,14,24,' + (0.42 * proximity).toFixed(3) + ')');
       ctx.fillStyle = dim;
       ctx.fillRect(LAYOUT.viewX, LAYOUT.viewY, LAYOUT.viewW, LAYOUT.viewH);
     }
