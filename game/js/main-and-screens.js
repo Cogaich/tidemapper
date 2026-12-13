@@ -400,10 +400,10 @@
       };
     }
 
-    // The armed preview: both quadrants tinted where they will change —
-    // pale held-back ground for the drain, blue for the flood — on the
-    // parchment map and in the maze itself, plus a card that prices the
-    // trade in steps and tiles before the player commits.
+    // The armed preview: tinted quadrants on the parchment map, but in
+    // the maze itself only a sector outline and label — a full wash
+    // over the corridors fights the water and walls for readability.
+    // A card prices the trade before the player commits.
     function drawSluicePreview(playerFloat) {
       var L = T.LAYOUT;
       var maze = run.maze;
@@ -431,18 +431,43 @@
       ctx.fillText(preview.floodName + ' FLOODS',
         ox + (flood.x0 + flood.x1) / 2 * cell, oy + flood.y0 * cell + 16);
       ctx.restore();
-      // Matching wash over the maze viewport.
+      // Outline and label only over the maze viewport: the corridors,
+      // water, and player stay exactly as readable as unpreviewed.
       var cam = T.cameraForPlayer(run, playerFloat.x, playerFloat.y);
+      var tile = T.tileSizeForRun(run);
       ctx.save();
       T.roundedRect(ctx, L.viewX, L.viewY, L.viewW, L.viewH, 16);
       ctx.clip();
-      var tile = T.tileSizeForRun(run);
-      ctx.fillStyle = 'rgba(140,220,130,0.16)';
-      ctx.fillRect(L.viewX + (drain.x0 - cam.x) * tile, L.viewY + (drain.y0 - cam.y) * tile,
-        (drain.x1 - drain.x0) * tile, (drain.y1 - drain.y0) * tile);
-      ctx.fillStyle = 'rgba(40,130,190,0.26)';
-      ctx.fillRect(L.viewX + (flood.x0 - cam.x) * tile, L.viewY + (flood.y0 - cam.y) * tile,
-        (flood.x1 - flood.x0) * tile, (flood.y1 - flood.y0) * tile);
+      var sectors = [
+        { bounds: drain, label: preview.drainName + ' DRAINS', edge: '#7ee787' },
+        { bounds: flood, label: preview.floodName + ' FLOODS', edge: '#39c6e8' }
+      ];
+      for (var s = 0; s < sectors.length; s++) {
+        var b = sectors[s].bounds;
+        var rx = L.viewX + (b.x0 - cam.x) * tile;
+        var ry = L.viewY + (b.y0 - cam.y) * tile;
+        var rw = (b.x1 - b.x0) * tile;
+        var rh = (b.y1 - b.y0) * tile;
+        ctx.strokeStyle = sectors[s].edge;
+        ctx.lineWidth = 3.5;
+        ctx.setLineDash([12, 7]);
+        ctx.strokeRect(rx + 2, ry + 2, rw - 4, rh - 4);
+        ctx.setLineDash([]);
+        // Label pill pinned inside the visible part of the sector.
+        ctx.font = 'bold 14px Georgia, serif';
+        var labelW = ctx.measureText(sectors[s].label).width + 20;
+        var labelX = Math.max(L.viewX + 10, Math.min(rx + 10, L.viewX + L.viewW - labelW - 10));
+        var labelY = Math.max(L.viewY + 10, Math.min(ry + 10, L.viewY + L.viewH - 40));
+        ctx.fillStyle = 'rgba(6,26,40,0.88)';
+        T.roundedRect(ctx, labelX, labelY, labelW, 26, 8);
+        ctx.fill();
+        ctx.strokeStyle = sectors[s].edge;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = '#f2fbff';
+        ctx.textAlign = 'center';
+        ctx.fillText(sectors[s].label, labelX + labelW / 2, labelY + 18);
+      }
       ctx.restore();
       // The price card, small and plain: two priced lines and the
       // decision, nothing else. The maze stays the picture.
@@ -666,7 +691,7 @@
         ['Map inked', Math.round(100 * run.explored.size / (run.maze.w * run.maze.h)) + '%', '']
       ];
       for (var i = 0; i < rows.length; i++) {
-        var ry = y + i * 40;
+        var ry = y + i * 38;
         ctx.textAlign = 'left';
         ctx.fillStyle = '#6d4f22';
         ctx.font = 'bold 14px Georgia, serif';
@@ -687,7 +712,7 @@
           ctx.stroke();
         }
       }
-      var by = y + rows.length * 40 + 14;
+      var by = y + rows.length * 38 + 12;
       var lines = [
         ['Par purse', par.parSteps * 12],
         ['Steps taken', -run.steps * 3],
@@ -703,7 +728,7 @@
       ctx.font = 'bold 13px Georgia, serif';
       ctx.fillText('SCORE BREAKDOWN', x, by);
       for (var j = 0; j < lines.length; j++) {
-        var ly = by + 22 + j * 21;
+        var ly = by + 20 + j * 20;
         ctx.fillStyle = '#4a3410';
         ctx.font = '14px Georgia, serif';
         ctx.fillText(lines[j][0], x + 6, ly);
@@ -718,20 +743,22 @@
         var frac = Math.min(1, (now - finishAt) / 1400);
         score = Math.round(score * (1 - Math.pow(1 - frac, 3)));
       }
-      var sy = by + 22 + lines.length * 21 + 16;
+      // Clear air between the score and the buttons below it: the
+      // compressed rows above buy roughly a button-height of gap.
+      var sy = by + 20 + lines.length * 20 + 14;
       ctx.strokeStyle = 'rgba(110,78,36,0.55)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(x, sy - 26);
-      ctx.lineTo(x + w, sy - 26);
+      ctx.moveTo(x, sy - 24);
+      ctx.lineTo(x + w, sy - 24);
       ctx.stroke();
       ctx.fillStyle = '#6d4f22';
       ctx.font = 'bold 15px Georgia, serif';
-      ctx.fillText('SCORE', x, sy + 12);
+      ctx.fillText('SCORE', x, sy + 10);
       ctx.textAlign = 'right';
       ctx.fillStyle = '#7a4d08';
-      ctx.font = 'bold 42px Georgia, serif';
-      ctx.fillText(String(score), x + w, sy + 16);
+      ctx.font = 'bold 40px Georgia, serif';
+      ctx.fillText(String(score), x + w, sy + 14);
       ctx.textAlign = 'left';
     }
 
